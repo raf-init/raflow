@@ -694,7 +694,16 @@
   </div>
 </div>
       
-<div class="tablewrap dynamic-rules"><table><thead><tr><th rowspan="2">#</th>${table.hitPolicy === "PRIORITY" ? `<th rowspan="2" class="priority-heading">Priority</th>` : ""}${table.inputs.length ? `<th colspan="${table.inputs.length}">INPUT CONDITIONS</th>` : ""}${table.outputs.length ? `<th colspan="${table.outputs.length}">OUTPUT VALUES</th>` : ""}<th rowspan="2"></th></tr><tr>${allColumns.map((c) => `<th><span>${esc(c.label)}</span>${c.kind === "inputs" ? `<small>${esc(c.source)}</small>` : ""}</th>`).join("")}</tr></thead>
+<div class="tablewrap dynamic-rules"><table><thead><tr><th rowspan="2">#</th>${table.hitPolicy === "PRIORITY" ? `<th rowspan="2" class="priority-heading">Priority</th>` : ""}${table.inputs.length ? `<th colspan="${table.inputs.length}">INPUT CONDITIONS</th>` : ""}${table.outputs.length ? `<th colspan="${table.outputs.length}">OUTPUT VALUES</th>` : ""}<th rowspan="2"></th></tr><tr>${allColumns
+      .map(
+        (c) => `
+  <th>
+    <span>${esc(c.label)}</span>
+    <small>${esc(c.source || "")}</small>
+  </th>
+`,
+      )
+      .join("")}</tr></thead>
 <tbody>${table.rules
       .map(
         (rule, ri) =>

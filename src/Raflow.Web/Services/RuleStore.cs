@@ -585,8 +585,7 @@ public sealed class RuleStore
 
             if (node.Type == "response")
             {
-                finalResponse = BuildResponse(node, context);
-
+                finalResponse = BuildResponse(node, context, constantsContext);
                 steps.Add(new
                 {
                     nodeId = node.Id,
@@ -617,9 +616,11 @@ public sealed class RuleStore
         };
     }
 
+
     private static JsonObject BuildResponse(
         FlowNode node,
-        JsonObject context)
+        JsonObject context,
+        JsonObject constantsContext)
     {
         var response = new JsonObject();
 
@@ -644,7 +645,16 @@ public sealed class RuleStore
                     $"Duplicate response output: {output}");
             }
 
+            // Runtime context takes precedence over constants.
             var value = GetJsonNodePath(context, source, out var found);
+
+            if (!found)
+            {
+                value = GetJsonNodePath(
+                    constantsContext,
+                    source,
+                    out found);
+            }
 
             if (!found)
             {

@@ -20,9 +20,14 @@
       "Expressions": [],
       "ResponseMappings": [
         {
-          "Id": "response-1796812595847-uuh4ra",
+          "Id": "response-1796819881866-yg2t7h",
           "Output": "out1",
           "Source": "result"
+        },
+        {
+          "Id": "response-1796819881866-sl2oik",
+          "Output": "out2",
+          "Source": "num1"
         }
       ]
     },

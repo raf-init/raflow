@@ -18,6 +18,104 @@
     panel.classList.remove("hidden");
   };
 
+  function getResponseSources(responseNodeId) {
+    const groups = [
+      { label: "Input Schema", items: [] },
+      { label: "Workflow Variables", items: [] },
+      { label: "Workflow Constants", items: [] },
+      { label: "Upstream Decision Outputs", items: [] },
+      { label: "Upstream Expression Outputs", items: [] },
+    ];
+
+    const usedPaths = new Set();
+
+    const addSource = (groupIndex, path, label, type = "") => {
+      if (!path || usedPaths.has(path)) return;
+
+      usedPaths.add(path);
+
+      groups[groupIndex].items.push({
+        path,
+        label: label || path,
+        type,
+      });
+    };
+
+    // Input Schema
+    (R.getSchemaFields?.("input") || []).forEach((field) => {
+      addSource(0, field.path, field.path, field.type);
+    });
+
+    // Workflow Variables
+    (R.getWorkflowVariables?.() || []).forEach((variable) => {
+      addSource(
+        1,
+        variable.name,
+        variable.name,
+        variable.dataType || variable.DataType || "",
+      );
+    });
+
+    // Workflow Constants
+    (R.getWorkflowConstants?.() || []).forEach((constant) => {
+      addSource(
+        2,
+        constant.name,
+        constant.name,
+        constant.dataType || constant.DataType || "",
+      );
+    });
+
+    // Find all nodes connected upstream of this Response node.
+    const incoming = new Map();
+
+    (R.graph.connections || []).forEach((connection) => {
+      if (!incoming.has(connection.to)) {
+        incoming.set(connection.to, []);
+      }
+
+      incoming.get(connection.to).push(connection.from);
+    });
+
+    const visited = new Set();
+
+    const visitPrevious = (nodeId) => {
+      for (const previousId of incoming.get(nodeId) || []) {
+        if (visited.has(previousId)) continue;
+
+        visited.add(previousId);
+        visitPrevious(previousId);
+      }
+    };
+
+    visitPrevious(responseNodeId);
+
+    // Collect outputs from upstream Decision and Expression nodes.
+    for (const previousNode of R.graph.nodes) {
+      if (!visited.has(previousNode.id)) continue;
+
+      if (previousNode.type === "decision") {
+        const table = R.tables?.get(previousNode.tableId || previousNode.id);
+
+        (table?.outputs || []).forEach((output) =>
+          addSource(
+            3,
+            output.source,
+            `${output.label || output.source} — ${output.source}`,
+          ),
+        );
+      }
+
+      if (previousNode.type === "expression") {
+        (previousNode.expressions || []).forEach((expression) => {
+          addSource(4, expression.output, expression.output, "Number");
+        });
+      }
+    }
+
+    return groups.filter((group) => group.items.length > 0);
+  }
+
   R.openResponseEditor = (node) => {
     const panel = $("#responsePanel");
     const host = $("#responseMappings");
@@ -30,7 +128,6 @@
     const outputSchema = R.getSchema?.("output");
     const fields = outputSchema?.fields || [];
 
-    // Flatten nested Object properties into dotted paths.
     const getSchemaFields = (items, parentPath = "") => {
       const result = [];
 
@@ -60,12 +157,15 @@
       ]),
     );
 
+    const availableGroups = getResponseSources(node.id);
+
     schemaFields.forEach((field) => {
       R.addResponseMappingRow({
         output: field.path,
-        source: existingMappings.get(field.path) || field.path,
+        source: existingMappings.get(field.path) || "",
         type: field.type,
         required: field.required,
+        availableGroups,
       });
     });
 
@@ -80,6 +180,44 @@
 
     row.dataset.required = mapping.required ? "true" : "false";
 
+    const groups = mapping.availableGroups || [];
+
+    const sourceExists = groups.some((group) =>
+      group.items.some((item) => item.path === mapping.source),
+    );
+
+    const optionsHtml = `
+    <option value="">Select a source...</option>
+
+    ${
+      mapping.source && !sourceExists
+        ? `<option value="${esc(mapping.source)}" selected>
+             Previously saved: ${esc(mapping.source)}
+           </option>`
+        : ""
+    }
+
+    ${groups
+      .map(
+        (group) => `
+          <optgroup label="${esc(group.label)}">
+            ${group.items
+              .map(
+                (item) => `
+                  <option value="${esc(item.path)}"
+                    ${item.path === mapping.source ? "selected" : ""}>
+                    ${esc(item.label)}
+                    ${item.type ? `(${esc(item.type)})` : ""}
+                  </option>
+                `,
+              )
+              .join("")}
+          </optgroup>
+        `,
+      )
+      .join("")}
+  `;
+
     row.innerHTML = `
     <label>
       Output
@@ -91,10 +229,9 @@
 
     <label>
       Source
-      <input type="text"
-             class="response-source"
-             placeholder="e.g. eligibility.creditLimit"
-             value="${esc(mapping.source || "")}">
+      <select class="response-source">
+        ${optionsHtml}
+      </select>
     </label>
 
     <div class="response-mapping-info">
