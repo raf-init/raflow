@@ -2921,3 +2921,180 @@ dialog.workspace-input-dialog .workspace-input-form {
     grid-template-columns: 1fr;
   }
 }
+
+/* =========================================
+   Decision table — Condition operator editor
+   Midnight Monochrome · Frosted Glass
+========================================= */
+
+.condition-editor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 240px;
+  width: 100%;
+}
+
+.condition-editor select,
+.condition-editor input {
+  box-sizing: border-box;
+  height: 38px;
+  border: 1px solid var(--glass-border);
+  border-radius: 9px;
+  background: var(--glass-field);
+  color: var(--text-bright);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.condition-editor select {
+  flex: 0 0 125px;
+  width: 125px;
+  min-width: 0;
+  padding: 0 10px;
+  cursor: pointer;
+  color-scheme: dark;
+}
+
+.condition-editor select option {
+  background: #252525;
+  color: var(--text-bright);
+}
+
+.condition-editor input {
+  flex: 1 1 auto;
+  width: 100%;
+  min-width: 50px;
+  padding: 0 11px;
+}
+
+.condition-editor input::placeholder {
+  color: var(--text-muted);
+  opacity: 0.65;
+}
+
+.condition-editor select:focus,
+.condition-editor input:focus {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--glass-border-strong);
+  box-shadow: 0 0 0 3px rgba(230, 225, 215, 0.1);
+}
+
+.condition-editor input:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.condition-editor select:hover,
+.condition-editor input:hover:not(:disabled) {
+  border-color: var(--glass-border-strong);
+}
+
+@media (max-width: 650px) {
+  .condition-editor {
+    min-width: 190px;
+    gap: 6px;
+  }
+
+  .condition-editor select {
+    flex-basis: 110px;
+    width: 110px;
+  }
+}
+
+/* Decision condition groups */
+.condition-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px;
+}
+
+.condition-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--glass-border);
+  border-radius: 12px;
+  background: var(--bg-surface);
+}
+
+.condition-group-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.condition-row {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) minmax(200px, 2fr) 32px;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.condition-row select,
+.condition-group select,
+.condition-editor select,
+.condition-editor input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  color: var(--text-primary);
+  background: var(--bg-surface);
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  padding: 9px 11px;
+  color-scheme: dark;
+}
+
+.condition-row select:focus,
+.condition-group select:focus,
+.condition-editor select:focus,
+.condition-editor input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.condition-row option,
+.condition-group option,
+.condition-editor option {
+  color: var(--text-primary);
+  background: var(--bg-surface);
+}
+
+.condition-editor {
+  display: grid;
+  grid-template-columns: minmax(110px, 0.8fr) minmax(100px, 1.2fr);
+  gap: 8px;
+  min-width: 0;
+}
+
+.condition-group > button[data-action="add-condition"],
+.condition-groups > button[data-action="add-group"] {
+  align-self: flex-start;
+}
+
+@media (max-width: 700px) {
+  .condition-row {
+    grid-template-columns: minmax(0, 1fr) 32px;
+  }
+
+  .condition-row > .condition-editor {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  .condition-editor {
+    grid-template-columns: 1fr;
+  }
+}

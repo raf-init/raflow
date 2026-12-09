@@ -8,6 +8,25 @@
       "Description": "",
       "Properties": [],
       "ItemType": "String"
+    },
+    {
+      "Id": "74b4856e-cb09-43d8-a9ab-43f24d00b4eb",
+      "Name": "obj1",
+      "Type": "Object",
+      "Required": false,
+      "Description": "",
+      "Properties": [
+        {
+          "Id": "9e9d5eda-5190-4125-b733-68dfa8e65b10",
+          "Name": "num2",
+          "Type": "Number",
+          "Required": false,
+          "Description": "",
+          "Properties": [],
+          "ItemType": "String"
+        }
+      ],
+      "ItemType": "String"
     }
   ]
 }

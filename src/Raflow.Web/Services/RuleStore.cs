@@ -292,12 +292,13 @@ public sealed class RuleStore
             BuildRuleOutput(table, selected.Rule));
     }
 
+
     private static bool RuleMatches(
         DecisionTable table,
         DecisionRule rule,
         JsonElement input)
     {
-        // Backward compatibility: existing rules use implicit AND.
+        // Backward compatibility: old rules use implicit AND.
         if (rule.ConditionGroups is not { Count: > 0 })
         {
             return table.Inputs.All(col =>
@@ -306,27 +307,104 @@ public sealed class RuleStore
                     rule.Inputs.GetValueOrDefault(col.Id, "*")));
         }
 
-        // Groups are combined using OR.
-        return rule.ConditionGroups.Any(group =>
+        var groupResults = new List<bool>();
+
+        foreach (var group in rule.ConditionGroups)
         {
-            var conditions = table.Inputs
-                .Where(col => group.Conditions.ContainsKey(col.Id))
-                .Select(col => Matches(
-                    GetPath(input, col.Source),
-                    group.Conditions[col.Id]))
-                .ToList();
-
-            if (conditions.Count == 0)
-                return false;
-
-            return group.Operator.ToUpperInvariant() switch
+            // Legacy group: use the old dictionary structure.
+            if (group.Items is not { Count: > 0 })
             {
-                "AND" => conditions.All(x => x),
-                "OR" => conditions.Any(x => x),
-                _ => throw new RuleEvaluationException(
-                    $"Unknown condition group operator '{group.Operator}'.")
-            };
-        });
+                var legacyConditions = table.Inputs
+                    .Where(col => group.Conditions.ContainsKey(col.Id))
+                    .Select(col => Matches(
+                        GetPath(input, col.Source),
+                        group.Conditions[col.Id]))
+                    .ToList();
+
+                groupResults.Add(
+                    legacyConditions.Count > 0 &&
+                    (group.Operator.Equals(
+                        "OR", StringComparison.OrdinalIgnoreCase)
+                        ? legacyConditions.Any(x => x)
+                        : legacyConditions.All(x => x)));
+
+                continue;
+            }
+
+            // New group: evaluate individual condition rows.
+            var conditionResults = group.Items.Select(item =>
+            {
+                var column = table.Inputs.FirstOrDefault(
+                    col => col.Id == item.ColumnId);
+
+                if (column is null)
+                {
+                    throw new RuleEvaluationException(
+                        $"Condition references unknown input column '{item.ColumnId}'.");
+                }
+
+                return Matches(
+                    GetPath(input, column.Source),
+                    item.Condition);
+            }).ToList();
+
+            // AND has higher precedence than OR.
+            var groupResult = false;
+            var andChain = conditionResults[0];
+
+            for (var i = 0; i < conditionResults.Count - 1; i++)
+            {
+                var connector = group.Items[i].NextOperator;
+
+                if (connector.Equals(
+                    "AND", StringComparison.OrdinalIgnoreCase))
+                {
+                    andChain = andChain && conditionResults[i + 1];
+                }
+                else if (connector.Equals(
+                    "OR", StringComparison.OrdinalIgnoreCase))
+                {
+                    groupResult = groupResult || andChain;
+                    andChain = conditionResults[i + 1];
+                }
+                else
+                {
+                    throw new RuleEvaluationException(
+                        $"Unknown condition operator '{connector}'.");
+                }
+            }
+
+            groupResults.Add(groupResult || andChain);
+        }
+
+        // Combine groups using each group's NextGroupOperator.
+        // AND has higher precedence than OR.
+        var result = false;
+        var currentChain = groupResults[0];
+
+        for (var i = 0; i < groupResults.Count - 1; i++)
+        {
+            var connector = rule.ConditionGroups[i].NextGroupOperator;
+
+            if (connector.Equals(
+                "AND", StringComparison.OrdinalIgnoreCase))
+            {
+                currentChain = currentChain && groupResults[i + 1];
+            }
+            else if (connector.Equals(
+                "OR", StringComparison.OrdinalIgnoreCase))
+            {
+                result = result || currentChain;
+                currentChain = groupResults[i + 1];
+            }
+            else
+            {
+                throw new RuleEvaluationException(
+                    $"Unknown group operator '{connector}'.");
+            }
+        }
+
+        return result || currentChain;
     }
 
     // Execute the decision nodes in the saved flow, following connections from Request.

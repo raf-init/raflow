@@ -235,6 +235,108 @@
     ];
   };
 
+  const conditionOperators = [
+    { value: "*", label: "Any" },
+    { value: "=", label: "= Equal to" },
+    { value: "!=", label: "!= Not equal" },
+    { value: ">", label: "> Greater than" },
+    { value: ">=", label: ">= Greater or equal" },
+    { value: "<", label: "< Less than" },
+    { value: "<=", label: "<= Less or equal" },
+    { value: "IN", label: "IN" },
+    { value: "NOT IN", label: "NOT IN" },
+    { value: "CONTAINS", label: "CONTAINS" },
+    { value: "NOT CONTAINS", label: "NOT CONTAINS" },
+    { value: "IS NULL", label: "IS NULL" },
+    { value: "IS NOT NULL", label: "IS NOT NULL" },
+  ];
+
+  function parseCondition(condition) {
+    const value = String(condition ?? "*").trim();
+
+    if (!value || value === "*") {
+      return { operator: "*", value: "" };
+    }
+
+    const operators = [
+      "IS NOT NULL",
+      "IS NULL",
+      "NOT CONTAINS",
+      "CONTAINS",
+      "NOT IN",
+      "IN",
+      ">=",
+      "<=",
+      "!=",
+      ">",
+      "<",
+      "=",
+    ];
+
+    const operator = operators.find(
+      (op) =>
+        value.toUpperCase() === op || value.toUpperCase().startsWith(op + " "),
+    );
+
+    if (operator) {
+      return {
+        operator,
+        value: value.slice(operator.length).trim(),
+      };
+    }
+
+    // Legacy plain-text conditions mean equality.
+    return { operator: "=", value };
+  }
+
+  function buildCondition(operator, value) {
+    if (operator === "*") return "*";
+
+    if (operator === "IS NULL" || operator === "IS NOT NULL") {
+      return operator;
+    }
+
+    return `${operator} ${value.trim()}`.trim();
+  }
+
+  function renderConditionEditor(condition, attributes) {
+    const parsed = parseCondition(condition);
+    const noValue = ["*", "IS NULL", "IS NOT NULL"].includes(parsed.operator);
+
+    return `
+    <div class="condition-editor">
+      <select ${attributes} data-condition-part="operator">
+        ${conditionOperators
+          .map(
+            (op) => `
+          <option value="${esc(op.value)}"
+            ${parsed.operator === op.value ? "selected" : ""}>
+            ${esc(op.label)}
+          </option>
+        `,
+          )
+          .join("")}
+      </select>
+
+      <input
+        ${attributes}
+        data-condition-part="value"
+        value="${esc(parsed.value)}"
+        placeholder="Enter value"
+        ${noValue ? "disabled" : ""}>
+    </div>
+  `;
+  }
+
+  function updateConditionEditor(editor) {
+    const operator = editor.querySelector('[data-condition-part="operator"]');
+    const value = editor.querySelector('[data-condition-part="value"]');
+
+    if (!operator || !value) return;
+
+    value.disabled = ["*", "IS NULL", "IS NOT NULL"].includes(operator.value);
+  }
+
   R.renderTableEditor = (id) => {
     const table = R.tables.get(id),
       key = `table:${id}`;
@@ -413,62 +515,123 @@
     ];
 
     const conditionGroupsEditor = (rule, ri) => {
-      if (!rule.conditionGroups?.length) {
-        return `
-      <td colspan="${Math.max(table.inputs.length, 1)}">
-        <button type="button"
-          data-action="convert-to-groups"
-          data-table="${esc(id)}"
-          data-rule="${ri}">
-          ＋ Use AND / OR groups
-        </button>
-      </td>`;
-      }
-
       return `
     <td colspan="${Math.max(table.inputs.length, 1)}">
       <div class="condition-groups">
         ${rule.conditionGroups
-          .map(
-            (group, gi) => `
-          <div class="condition-group">
-            <div class="condition-group-heading">
-              <strong>Group ${gi + 1}</strong>
-              <select
-                class="group-operator"
-                data-edit="group-operator"
-                data-table="${esc(id)}"
-                data-rule="${ri}"
-                data-group="${gi}">
-                <option value="AND" ${group.operator === "AND" ? "selected" : ""}>AND</option>
-                <option value="OR" ${group.operator === "OR" ? "selected" : ""}>OR</option>
-              </select>
-              <button type="button" class="danger"
-                data-action="remove-group"
-                data-table="${esc(id)}"
-                data-rule="${ri}"
-                data-group="${gi}">×</button>
-            </div>
-            ${table.inputs
-              .map(
-                (c) => `
-              <label>
-                ${esc(c.label)}
-                <input
-                  data-edit="group-condition"
+          .map((group, gi) => {
+            // Convert legacy groups to the new row structure for display.
+            const items = group.items?.length
+              ? group.items
+              : Object.entries(group.conditions || {}).map(
+                  ([columnId, condition]) => ({
+                    id: R.uid("condition"),
+                    columnId,
+                    condition,
+                    nextOperator: group.operator || "AND",
+                  }),
+                );
+
+            return `
+              <div class="condition-group">
+                <div class="condition-group-heading">
+                  <strong>Group ${gi + 1}</strong>
+
+                  <button type="button" class="danger"
+                    data-action="remove-group"
+                    data-table="${esc(id)}"
+                    data-rule="${ri}"
+                    data-group="${gi}">×</button>
+                </div>
+
+                ${items
+                  .map(
+                    (item, ci) => `
+                  <div class="condition-row">
+                    <select
+                      data-edit="condition-column"
+                      data-table="${esc(id)}"
+                      data-rule="${ri}"
+                      data-group="${gi}"
+                      data-condition="${ci}">
+                      ${table.inputs
+                        .map(
+                          (col) => `
+                        <option value="${esc(col.id)}"
+                          ${item.columnId === col.id ? "selected" : ""}>
+                          ${esc(col.label)}
+                        </option>
+                      `,
+                        )
+                        .join("")}
+                    </select>
+
+                    ${renderConditionEditor(
+                      item.condition,
+                      `data-table="${esc(id)}"
+                       data-rule="${ri}"
+                       data-group="${gi}"
+                       data-condition="${ci}"
+                       data-edit="condition-value"`,
+                    )}
+
+                    <button type="button" class="danger"
+                      data-action="remove-condition"
+                      data-table="${esc(id)}"
+                      data-rule="${ri}"
+                      data-group="${gi}"
+                      data-condition="${ci}">×</button>
+
+                    ${
+                      ci < items.length - 1
+                        ? `
+                      <select
+                        data-edit="condition-operator"
+                        data-table="${esc(id)}"
+                        data-rule="${ri}"
+                        data-group="${gi}"
+                        data-condition="${ci}">
+                        <option value="AND" ${(item.nextOperator || "AND") === "AND" ? "selected" : ""}>AND</option>
+                        <option value="OR" ${(item.nextOperator || "AND") === "OR" ? "selected" : ""}>OR</option>
+                      </select>
+                    `
+                        : ""
+                    }
+                  </div>
+                `,
+                  )
+                  .join("")}
+
+                <button type="button"
+                  data-action="add-condition"
                   data-table="${esc(id)}"
                   data-rule="${ri}"
-                  data-group="${gi}"
-                  data-col="${esc(c.id)}"
-                  value="${esc(group.conditions[c.id] ?? "*")}">
-              </label>
-            `,
-              )
-              .join("")}
-          </div>
-        `,
-          )
+                  data-group="${gi}">
+                  ＋ Add condition
+                </button>
+
+                ${
+                  gi < rule.conditionGroups.length - 1
+                    ? `
+                  <label>
+                    Combine with next group
+                    <select
+                      data-edit="group-next-operator"
+                      data-table="${esc(id)}"
+                      data-rule="${ri}"
+                      data-group="${gi}">
+                      <option value="AND" ${(group.nextGroupOperator || "OR") === "AND" ? "selected" : ""}>AND</option>
+                      <option value="OR" ${(group.nextGroupOperator || "OR") === "OR" ? "selected" : ""}>OR</option>
+                    </select>
+                  </label>
+                `
+                    : ""
+                }
+              </div>
+            `;
+          })
           .join("")}
+
         <button type="button"
           data-action="add-group"
           data-table="${esc(id)}"
@@ -572,14 +735,14 @@
                   .map(
                     (c, ci) => `
             <td>
-              <input
-                aria-label="${esc(c.label)} condition"
-                data-edit="rule"
-                data-table="${esc(id)}"
+              ${renderConditionEditor(
+                rule.inputs[c.id] ?? "*",
+                `data-table="${esc(id)}"
                 data-rule="${ri}"
                 data-kind="inputs"
                 data-col="${esc(c.id)}"
-                value="${esc(rule.inputs[c.id] ?? "*")}">
+                data-edit="rule-condition"`,
+              )}
               ${
                 ci === 0
                   ? `<button type="button"
@@ -839,18 +1002,88 @@
     } else if (field.dataset.edit === "priority") {
       const rule = table.rules[Number(field.dataset.rule)];
       if (rule) rule.priority = Math.max(0, parseInt(field.value, 10) || 0);
-    } else if (field.dataset.edit === "group-operator") {
+    } else if (
+      field.dataset.edit === "condition-column" ||
+      field.dataset.edit === "condition-value" ||
+      field.dataset.edit === "condition-operator" ||
+      field.dataset.edit === "group-next-operator"
+    ) {
       const rule = table.rules[Number(field.dataset.rule)];
       const group = rule?.conditionGroups?.[Number(field.dataset.group)];
 
-      if (group) group.operator = field.value;
-    } else if (field.dataset.edit === "group-condition") {
-      const rule = table.rules[Number(field.dataset.rule)];
-      const group = rule?.conditionGroups?.[Number(field.dataset.group)];
+      if (!group) return;
 
-      if (group) {
-        group.conditions[field.dataset.col] = field.value;
+      // Upgrade a legacy group to the new structure.
+      if (!group.items?.length) {
+        group.items = Object.entries(group.conditions || {}).map(
+          ([columnId, condition]) => ({
+            id: R.uid("condition"),
+            columnId,
+            condition,
+            nextOperator: group.operator || "AND",
+          }),
+        );
       }
+
+      if (field.dataset.edit === "group-next-operator") {
+        group.nextGroupOperator = field.value;
+      } else {
+        const item = group.items[Number(field.dataset.condition)];
+        if (!item) return;
+
+        if (field.dataset.edit === "condition-column") {
+          item.columnId = field.value;
+        } else if (field.dataset.edit === "condition-value") {
+          const editor = field.closest(".condition-editor");
+          const operator = editor?.querySelector(
+            '[data-condition-part="operator"]',
+          )?.value;
+          const value =
+            editor?.querySelector('[data-condition-part="value"]')?.value ?? "";
+
+          item.condition = buildCondition(operator, value);
+        } else if (field.dataset.edit === "condition-operator") {
+          item.nextOperator = field.value;
+        }
+      }
+
+      // New structure is now authoritative for this group.
+      group.conditions = {};
+      R.renderTableEditor(id);
+    } else if (
+      field.dataset.edit === "rule-condition" ||
+      field.dataset.edit === "group-condition"
+    ) {
+      const editor = field.closest(".condition-editor");
+      if (!editor) return;
+
+      const operator = editor.querySelector(
+        '[data-condition-part="operator"]',
+      )?.value;
+
+      const value =
+        editor.querySelector('[data-condition-part="value"]')?.value ?? "";
+
+      updateConditionEditor(editor);
+
+      const condition = buildCondition(operator, value);
+
+      if (field.dataset.edit === "rule-condition") {
+        const rule = table.rules[Number(field.dataset.rule)];
+
+        if (rule) {
+          rule.inputs[field.dataset.col] = condition;
+        }
+      } else {
+        const rule = table.rules[Number(field.dataset.rule)];
+        const group = rule?.conditionGroups?.[Number(field.dataset.group)];
+
+        if (group) {
+          group.conditions[field.dataset.col] = condition;
+        }
+      }
+
+      R.markTableDirty(id);
     } else if (field.dataset.edit === "rule") {
       const rule = table.rules[Number(field.dataset.rule)];
       if (rule) rule[field.dataset.kind][field.dataset.col] = field.value;
@@ -939,18 +1172,42 @@
         rule.conditionGroups = [
           {
             operator: "AND",
-            conditions: { ...rule.inputs },
+            conditions: {},
+            items: table.inputs.map((column) => ({
+              id: R.uid("condition"),
+              columnId: column.id,
+              condition: rule.inputs[column.id] ?? "*",
+              nextOperator: "AND",
+            })),
+            nextGroupOperator: "OR",
           },
         ];
       }
     } else if (action === "add-group") {
       const rule = table.rules[Number(ruleIndex)];
 
-      if (rule) {
+      if (rule && table.inputs.length) {
         rule.conditionGroups ||= [];
+
+        const previousGroup =
+          rule.conditionGroups[rule.conditionGroups.length - 1];
+
+        if (previousGroup) {
+          previousGroup.nextGroupOperator = "OR";
+        }
+
         rule.conditionGroups.push({
           operator: "AND",
-          conditions: Object.fromEntries(table.inputs.map((c) => [c.id, "*"])),
+          conditions: {},
+          items: [
+            {
+              id: R.uid("condition"),
+              columnId: table.inputs[0].id,
+              condition: "*",
+              nextOperator: "AND",
+            },
+          ],
+          nextGroupOperator: "OR",
         });
       }
     } else if (action === "remove-group") {
@@ -960,23 +1217,77 @@
       if (rule?.conditionGroups) {
         rule.conditionGroups.splice(groupIndex, 1);
 
-        // Keep at least one group.
         if (!rule.conditionGroups.length) {
           rule.conditionGroups = [
             {
               operator: "AND",
-              conditions: Object.fromEntries(
-                table.inputs.map((c) => [c.id, "*"]),
-              ),
+              conditions: {},
+              items: [
+                {
+                  id: R.uid("condition"),
+                  columnId: table.inputs[0]?.id || "",
+                  condition: "*",
+                  nextOperator: "AND",
+                },
+              ],
+              nextGroupOperator: "OR",
             },
           ];
         }
       }
+    } else if (action === "add-condition") {
+      const rule = table.rules[Number(ruleIndex)];
+      const group = rule?.conditionGroups?.[Number(button.dataset.group)];
 
-      // Continue through the normal refresh below.
-      R.markTableDirty(id);
-      R.renderTableEditor(id);
-      return;
+      if (group && table.inputs.length) {
+        // Upgrade a legacy group before adding a new condition.
+        if (!group.items?.length) {
+          group.items = Object.entries(group.conditions || {}).map(
+            ([columnId, condition]) => ({
+              id: R.uid("condition"),
+              columnId,
+              condition,
+              nextOperator: group.operator || "AND",
+            }),
+          );
+        }
+
+        const previousItem = group.items[group.items.length - 1];
+
+        if (previousItem) {
+          previousItem.nextOperator = "AND";
+        }
+
+        group.items.push({
+          id: R.uid("condition"),
+          columnId: table.inputs[0].id,
+          condition: "*",
+          nextOperator: "AND",
+        });
+
+        group.conditions = {};
+      }
+    } else if (action === "remove-condition") {
+      const rule = table.rules[Number(ruleIndex)];
+      const group = rule?.conditionGroups?.[Number(button.dataset.group)];
+      const conditionIndex = Number(button.dataset.condition);
+
+      if (group) {
+        // Upgrade a legacy group before removing a condition.
+        if (!group.items?.length) {
+          group.items = Object.entries(group.conditions || {}).map(
+            ([columnId, condition]) => ({
+              id: R.uid("condition"),
+              columnId,
+              condition,
+              nextOperator: group.operator || "AND",
+            }),
+          );
+        }
+
+        group.items.splice(conditionIndex, 1);
+        group.conditions = {};
+      }
     }
 
     if (action === "import-csv" || action === "import-excel") {

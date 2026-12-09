@@ -29,9 +29,42 @@
       {
         "Priority": 0,
         "Inputs": {
-          "in-1796811761475-vz7uuf": "2"
+          "in-1796811761475-vz7uuf": "= 2"
         },
-        "ConditionGroups": [],
+        "ConditionGroups": [
+          {
+            "Operator": "AND",
+            "Conditions": {},
+            "Items": [
+              {
+                "Id": "condition-1796815595369-mb7g38",
+                "ColumnId": "in-1796811761475-vz7uuf",
+                "Condition": "\u003E= 2",
+                "NextOperator": "AND"
+              },
+              {
+                "Id": "condition-1796815642906-0raum4",
+                "ColumnId": "in-1796811761475-vz7uuf",
+                "Condition": "\u003C= 4",
+                "NextOperator": "AND"
+              }
+            ],
+            "NextGroupOperator": "OR"
+          },
+          {
+            "Operator": "AND",
+            "Conditions": {},
+            "Items": [
+              {
+                "Id": "condition-1796815600299-be0pdk",
+                "ColumnId": "in-1796811761475-vz7uuf",
+                "Condition": "= 8",
+                "NextOperator": "AND"
+              }
+            ],
+            "NextGroupOperator": "OR"
+          }
+        ],
         "Outputs": {
           "out-1796811761475-vhby21": "test"
         }

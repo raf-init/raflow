@@ -29,13 +29,34 @@ public sealed class DecisionRule
     public Dictionary<string, string> Outputs { get; set; } = new();
 }
 
+public sealed class DecisionCondition
+{
+    public string Id { get; set; } =
+        Guid.NewGuid().ToString("N");
+
+    // Table input column ID
+    public string ColumnId { get; set; } = "";
+
+    // Example: >= 18, = Greece, IN (A, B)
+    public string Condition { get; set; } = "*";
+
+    // AND or OR — connects this condition to the next one.
+    public string NextOperator { get; set; } = "AND";
+}
+
 public sealed class DecisionConditionGroup
 {
-    // AND or OR
+    // LEGACY: retained for existing saved rules.
     public string Operator { get; set; } = "AND";
 
-    // Column ID -> condition
+    // LEGACY: retained for existing saved rules.
     public Dictionary<string, string> Conditions { get; set; } = new();
+
+    // New condition rows.
+    public List<DecisionCondition> Items { get; set; } = [];
+
+    // AND or OR — connects this group to the next group.
+    public string NextGroupOperator { get; set; } = "OR";
 }
 
 
