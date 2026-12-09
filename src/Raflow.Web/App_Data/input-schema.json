@@ -1,22 +1,12 @@
 {
   "Fields": [
     {
-      "Id": "6c803ba1-62bf-4303-8aca-d64be35a81bb",
-      "Name": "person",
-      "Type": "Object",
+      "Id": "f62e3de2-7045-40d9-94ed-a04597d956df",
+      "Name": "num1",
+      "Type": "Number",
       "Required": false,
       "Description": "",
-      "Properties": [
-        {
-          "Id": "9966cfad-b9da-48ea-a654-09424f79c20f",
-          "Name": "age",
-          "Type": "Number",
-          "Required": false,
-          "Description": "",
-          "Properties": [],
-          "ItemType": "String"
-        }
-      ],
+      "Properties": [],
       "ItemType": "String"
     }
   ]

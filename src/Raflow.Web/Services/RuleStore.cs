@@ -421,13 +421,19 @@ public sealed class RuleStore
 
                 var result = EvaluateTable(table, inputDoc.RootElement);
 
+                Console.WriteLine($"Decision matched: {result.Matched}");
+                Console.WriteLine($"Decision table input columns: {JsonSerializer.Serialize(table.Inputs)}");
+
                 var matched = result.Matched;
 
                 var ruleNumber = result.RuleNumbers.Count == 1
                     ? result.RuleNumbers[0]
                     : (int?)null;
 
+
                 var outputNode = JsonSerializer.SerializeToNode(result.Output);
+                Console.WriteLine($"Decision output: {outputNode}");
+                Console.WriteLine($"Context before merge: {context}");
 
                 if (string.Equals(
                     table.HitPolicy,
@@ -442,6 +448,7 @@ public sealed class RuleStore
                     // Normal policies merge their output into the shared context.
                     var outputObject = outputNode as JsonObject ?? new JsonObject();
                     MergeObject(context, outputObject);
+                    Console.WriteLine($"Context after merge: {context}");
                 }
 
                 allMatched &= matched;

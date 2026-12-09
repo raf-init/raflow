@@ -1,24 +1,24 @@
 {
-  "decision-1795530427917-ge9ro4": {
-    "Id": "decision-1795530427917-ge9ro4",
+  "decision-1796811761475-j4vl1j": {
+    "Id": "decision-1796811761475-j4vl1j",
     "Name": "Decision Table",
     "HitPolicy": "FIRST",
     "Inputs": [
       {
-        "Id": "in-1795530427917-m8zdc0",
-        "Label": "age",
-        "Source": "person.age",
+        "Id": "in-1796811761475-vz7uuf",
+        "Label": "num1",
+        "Source": "expResult",
         "DataType": "Number",
-        "BindingSource": "InputSchema",
-        "SchemaFieldId": "9966cfad-b9da-48ea-a654-09424f79c20f",
-        "ItemType": "String"
+        "BindingSource": "WorkflowContext",
+        "SchemaFieldId": null,
+        "ItemType": null
       }
     ],
     "Outputs": [
       {
-        "Id": "out-1795530427917-ech28o",
+        "Id": "out-1796811761475-vhby21",
         "Label": "Result",
-        "Source": "result.value",
+        "Source": "result",
         "DataType": "String",
         "BindingSource": "Custom",
         "SchemaFieldId": null,
@@ -29,21 +29,11 @@
       {
         "Priority": 0,
         "Inputs": {
-          "in-1795530427917-m8zdc0": "\u003E=18"
+          "in-1796811761475-vz7uuf": "2"
         },
         "ConditionGroups": [],
         "Outputs": {
-          "out-1795530427917-ech28o": "true"
-        }
-      },
-      {
-        "Priority": 0,
-        "Inputs": {
-          "in-1795530427917-m8zdc0": "*"
-        },
-        "ConditionGroups": [],
-        "Outputs": {
-          "out-1795530427917-ech28o": "false"
+          "out-1796811761475-vhby21": "test"
         }
       }
     ]

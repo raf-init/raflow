@@ -166,6 +166,75 @@
     return `result.${candidate}`;
   };
 
+  R.getPreviousNodeOutputs = (tableId) => {
+    const currentNode = R.graph.nodes.find(
+      (node) =>
+        node.type === "decision" && (node.tableId || node.id) === tableId,
+    );
+
+    if (!currentNode) return [];
+
+    const incoming = new Map();
+
+    R.graph.connections.forEach((connection) => {
+      if (!incoming.has(connection.to)) {
+        incoming.set(connection.to, []);
+      }
+      incoming.get(connection.to).push(connection.from);
+    });
+
+    const visited = new Set();
+
+    const visitPrevious = (nodeId) => {
+      for (const previousId of incoming.get(nodeId) || []) {
+        if (visited.has(previousId)) continue;
+        visited.add(previousId);
+        visitPrevious(previousId);
+      }
+    };
+
+    visitPrevious(currentNode.id);
+
+    const outputs = [];
+
+    for (const node of R.graph.nodes) {
+      if (!visited.has(node.id)) continue;
+
+      // Expression outputs
+      if (node.type === "expression") {
+        for (const expression of node.expressions || []) {
+          if (!expression.output) continue;
+
+          outputs.push({
+            path: expression.output,
+            label: expression.output,
+            nodeTitle: node.title || "Expression",
+          });
+        }
+      }
+
+      // Decision table outputs
+      if (node.type === "decision") {
+        const previousTable = R.tables.get(node.tableId || node.id);
+        if (!previousTable) continue;
+
+        for (const column of previousTable.outputs || []) {
+          if (!column.source) continue;
+
+          outputs.push({
+            path: column.source,
+            label: column.label,
+            nodeTitle: node.title || "Decision table",
+          });
+        }
+      }
+    }
+
+    return [
+      ...new Map(outputs.map((output) => [output.path, output])).values(),
+    ];
+  };
+
   R.renderTableEditor = (id) => {
     const table = R.tables.get(id),
       key = `table:${id}`;
@@ -212,11 +281,8 @@
                     ? `context:${column.source}`
                     : "";
 
-          const isBound = isInput && bindingSource !== "Custom";
-          const isCustom = isInput && bindingSource === "Custom";
-
           return `
-<div class="column-config ${isCustom ? "column-config-custom" : ""}">            <label>
+<div class="column-config">            <label>
               Label
               <input
                 data-edit="column"
@@ -237,9 +303,8 @@
           data-table="${esc(id)}"
           data-kind="${kind}"
           data-col="${esc(column.id)}">
-          <option value=""
-            ${bindingSource === "Custom" ? "selected" : ""}>
-            Custom / workflow context
+          <option value="" ${!bindingValue ? "selected" : ""} disabled>
+            Select a source...
           </option>
 
           <optgroup label="Input Schema">
@@ -288,7 +353,9 @@
   ${contextOutputs
     .map(
       (output) => `
-        <option value="context:${esc(output.path)}">
+        <option
+  value="context:${esc(output.path)}"
+  ${bindingValue === `context:${output.path}` ? "selected" : ""}>
           ${esc(output.path)} — ${esc(output.nodeTitle)}
         </option>
       `,
@@ -297,52 +364,6 @@
 </optgroup>
         </select>
             </label>
-
-            ${
-              isCustom
-                ? `
-        <div class="custom-binding">
-          <div class="custom-binding-heading">
-            <strong>Custom binding</strong>
-            <small>Enter the path to a value in the workflow context.</small>
-          </div>
-
-          <label>
-            Source path
-            <input
-              data-edit="column"
-              data-table="${esc(id)}"
-              data-kind="${kind}"
-              data-col="${esc(column.id)}"
-              data-prop="source"
-              value="${esc(column.source || "")}"
-              placeholder="e.g. loan.amount">
-          </label>
-
-          <label>
-            Data type
-            <select
-              data-edit="column"
-              data-table="${esc(id)}"
-              data-kind="${kind}"
-              data-col="${esc(column.id)}"
-              data-prop="dataType">
-              ${["String", "Number", "Integer", "Boolean", "Object", "Array"]
-                .map(
-                  (type) => `
-                    <option value="${type}"
-                      ${(column.dataType || "String") === type ? "selected" : ""}>
-                      ${type}
-                    </option>
-                  `,
-                )
-                .join("")}
-            </select>
-          </label>
-        </div>
-      `
-                : ""
-            }
     `
                 : `
   <label>
