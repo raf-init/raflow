@@ -408,6 +408,13 @@
       for (const field of fields || []) {
         const path = parentPath ? `${parentPath}.${field.name}` : field.name;
 
+        // Object fields are containers, not selectable table columns.
+        // Their nested properties remain selectable.
+        if (field.type === "Object") {
+          visit(field.properties || [], path);
+          continue;
+        }
+
         result.push({
           id: field.id,
           name: field.name,
@@ -415,11 +422,6 @@
           type: field.type,
           itemType: field.itemType || null,
         });
-
-        // Expand Objects, but keep the Object itself selectable.
-        if (field.type === "Object") {
-          visit(field.properties || [], path);
-        }
       }
     };
 

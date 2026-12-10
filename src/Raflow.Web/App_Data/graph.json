@@ -1,52 +1,110 @@
 {
   "Nodes": [
     {
-      "Id": "request-1795530426192-g7ds7v",
+      "Id": "request-1796811334766-95qhyj",
       "Type": "request",
       "Title": "Request",
-      "X": 159.00692749023438,
-      "Y": 289.0208282470703,
+      "X": 74,
+      "Y": 87,
       "TableId": null,
       "Expressions": [],
-      "ResponseMappings": []
+      "ResponseMappings": [],
+      "MergeMode": "Combine",
+      "MergeMappings": []
     },
     {
-      "Id": "decision-1795530427917-ge9ro4",
-      "Type": "decision",
-      "Title": "Decision Table",
-      "X": 513.4513854980469,
-      "Y": 275.9097137451172,
-      "TableId": "decision-1795530427917-ge9ro4",
-      "Expressions": [],
-      "ResponseMappings": []
-    },
-    {
-      "Id": "response-1795530429745-tv2lv2",
+      "Id": "response-1796811337270-vhuilc",
       "Type": "response",
       "Title": "Response",
-      "X": 806.3403015136719,
-      "Y": 290.4652557373047,
+      "X": 1011,
+      "Y": 102,
       "TableId": null,
       "Expressions": [],
       "ResponseMappings": [
         {
-          "Id": "response-1795530558360-8ghj45",
-          "Output": "car.exists",
-          "Source": "result.value"
+          "Id": "response-1796926547647-z3cb8j",
+          "Output": "results",
+          "Source": "resultsa"
+        }
+      ],
+      "MergeMode": "Combine",
+      "MergeMappings": []
+    },
+    {
+      "Id": "decision-1796811761475-j4vl1j",
+      "Type": "decision",
+      "Title": "Decision Table",
+      "X": 463,
+      "Y": 61,
+      "TableId": "decision-1796811761475-j4vl1j",
+      "Expressions": [],
+      "ResponseMappings": [],
+      "MergeMode": "Combine",
+      "MergeMappings": []
+    },
+    {
+      "Id": "decision-1796821645776-2y905e",
+      "Type": "decision",
+      "Title": "Decision Table 2",
+      "X": 462,
+      "Y": 182,
+      "TableId": "decision-1796821645776-2y905e",
+      "Expressions": [],
+      "ResponseMappings": [],
+      "MergeMode": "Combine",
+      "MergeMappings": []
+    },
+    {
+      "Id": "merge-1796821647150-yakxdb",
+      "Type": "merge",
+      "Title": "Merge",
+      "X": 763,
+      "Y": 100,
+      "TableId": null,
+      "Expressions": [],
+      "ResponseMappings": [],
+      "MergeMode": "Append",
+      "MergeMappings": [
+        {
+          "Id": "merge-1796926903734-azy8qk",
+          "Source": "decision-1796811761475-j4vl1j",
+          "Destination": "resultsa",
+          "ItemPath": ""
+        },
+        {
+          "Id": "merge-1796926903734-srdduv",
+          "Source": "decision-1796821645776-2y905e",
+          "Destination": "resultsa",
+          "ItemPath": ""
         }
       ]
     }
   ],
   "Connections": [
     {
-      "Id": "connection-1795530434563-wx2nbz",
-      "From": "request-1795530426192-g7ds7v",
-      "To": "decision-1795530427917-ge9ro4"
+      "Id": "connection-1796821652081-r2du6h",
+      "From": "request-1796811334766-95qhyj",
+      "To": "decision-1796811761475-j4vl1j"
     },
     {
-      "Id": "connection-1795530437131-2p77ot",
-      "From": "decision-1795530427917-ge9ro4",
-      "To": "response-1795530429745-tv2lv2"
+      "Id": "connection-1796821653753-k73dhh",
+      "From": "request-1796811334766-95qhyj",
+      "To": "decision-1796821645776-2y905e"
+    },
+    {
+      "Id": "connection-1796821655698-c8hpt7",
+      "From": "decision-1796811761475-j4vl1j",
+      "To": "merge-1796821647150-yakxdb"
+    },
+    {
+      "Id": "connection-1796821657641-xa7bzq",
+      "From": "decision-1796821645776-2y905e",
+      "To": "merge-1796821647150-yakxdb"
+    },
+    {
+      "Id": "connection-1796821659706-8g4ar0",
+      "From": "merge-1796821647150-yakxdb",
+      "To": "response-1796811337270-vhuilc"
     }
   ]
 }

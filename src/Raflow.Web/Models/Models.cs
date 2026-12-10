@@ -29,13 +29,34 @@ public sealed class DecisionRule
     public Dictionary<string, string> Outputs { get; set; } = new();
 }
 
+public sealed class DecisionCondition
+{
+    public string Id { get; set; } =
+        Guid.NewGuid().ToString("N");
+
+    // Table input column ID
+    public string ColumnId { get; set; } = "";
+
+    // Example: >= 18, = Greece, IN (A, B)
+    public string Condition { get; set; } = "*";
+
+    // AND or OR — connects this condition to the next one.
+    public string NextOperator { get; set; } = "AND";
+}
+
 public sealed class DecisionConditionGroup
 {
-    // AND or OR
+    // LEGACY: retained for existing saved rules.
     public string Operator { get; set; } = "AND";
 
-    // Column ID -> condition
+    // LEGACY: retained for existing saved rules.
     public Dictionary<string, string> Conditions { get; set; } = new();
+
+    // New condition rows.
+    public List<DecisionCondition> Items { get; set; } = [];
+
+    // AND or OR — connects this group to the next group.
+    public string NextGroupOperator { get; set; } = "OR";
 }
 
 
@@ -106,6 +127,7 @@ public sealed class FlowGraph
     public List<FlowConnection> Connections { get; set; } = [];
 }
 
+
 public sealed class FlowNode
 {
     public string Id { get; set; } = "";
@@ -114,10 +136,17 @@ public sealed class FlowNode
     public double X { get; set; }
     public double Y { get; set; }
     public string? TableId { get; set; }
+
     public List<ExpressionAssignment> Expressions { get; set; } = [];
 
     public List<ResponseMapping> ResponseMappings { get; set; } = [];
+
+    // Combine, Append or Group
+    public string MergeMode { get; set; } = "Combine";
+
+    public List<MergeMapping> MergeMappings { get; set; } = [];
 }
+
 
 public sealed class ResponseMapping
 {
@@ -214,6 +243,19 @@ public sealed class SaveWorkflowRequest
 public sealed class ActivateVersionRequest
 {
     public int VersionId { get; set; }
+}
+
+
+public sealed class MergeMapping
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+
+    public string Source { get; set; } = "";
+
+    public string Destination { get; set; } = "";
+
+    // Optional nested path to extract from each item when appending an array.
+    public string ItemPath { get; set; } = "";
 }
 
 

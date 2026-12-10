@@ -79,6 +79,13 @@
                         <div class="component" draggable="true" data-component="expression">
                             ƒx &nbsp; Expression
                         </div>
+                        <div class="component" draggable="true" data-component="merge">
+                            <span class="component-icon">⇉</span>
+                            <span>
+                                <strong>Merge</strong>
+                                <small>Combine workflow results</small>
+                            </span>
+                        </div>
                         <p class="hint">Drag components onto the canvas. Select Connect nodes to create links.</p>
                     </div>
                 </details>
@@ -304,6 +311,38 @@
                             <button type="button" id="saveExpression" class="primary">
                                 Save expressions
                             </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- MERGE EDITOR -->
+                <div id="mergePanel" class="modal hidden">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h2>Configure Merge</h2>
+                            <button type="button" id="closeMerge">×</button>
+                        </div>
+
+                        <p>Combine results from upstream workflow components.</p>
+
+                        <label>
+                            Merge mode
+                            <select id="mergeMode">
+                                <option value="Combine">Combine</option>
+                                <option value="Append">Append</option>
+                                <option value="Group">Group</option>
+                            </select>
+                        </label>
+
+                        <div id="mergeMappings"></div>
+
+                        <button type="button" id="addMergeMapping">
+                            + Add mapping
+                        </button>
+
+                        <div class="modal-actions">
+                            <button type="button" id="cancelMerge">Cancel</button>
+                            <button type="button" id="saveMerge">Save mappings</button>
                         </div>
                     </div>
                 </div>

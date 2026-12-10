@@ -47,6 +47,7 @@ public sealed class SchemaValidator
         }
     }
 
+
     private void ValidateField(
         JsonElement value,
         SchemaField field,
@@ -57,30 +58,30 @@ public sealed class SchemaValidator
         {
             case "String":
                 if (value.ValueKind != JsonValueKind.String)
-                    errors.Add($"Field '{path}' must be a string.");
+                    AddTypeError(path, "String", value, errors);
                 break;
 
             case "Number":
                 if (value.ValueKind != JsonValueKind.Number)
-                    errors.Add($"Field '{path}' must be a number.");
+                    AddTypeError(path, "Number", value, errors);
                 break;
 
             case "Integer":
                 if (value.ValueKind != JsonValueKind.Number ||
                     !value.TryGetInt64(out _))
-                    errors.Add($"Field '{path}' must be an integer.");
+                    AddTypeError(path, "Integer", value, errors);
                 break;
 
             case "Boolean":
                 if (value.ValueKind != JsonValueKind.True &&
                     value.ValueKind != JsonValueKind.False)
-                    errors.Add($"Field '{path}' must be a boolean.");
+                    AddTypeError(path, "Boolean", value, errors);
                 break;
 
             case "Object":
                 if (value.ValueKind != JsonValueKind.Object)
                 {
-                    errors.Add($"Field '{path}' must be an object.");
+                    AddTypeError(path, "Object", value, errors);
                     break;
                 }
 
@@ -95,7 +96,7 @@ public sealed class SchemaValidator
             case "Array":
                 if (value.ValueKind != JsonValueKind.Array)
                 {
-                    errors.Add($"Field '{path}' must be an array.");
+                    AddTypeError(path, "Array", value, errors);
                     break;
                 }
 
@@ -103,6 +104,7 @@ public sealed class SchemaValidator
                 break;
         }
     }
+
 
     private void ValidateArray(
         JsonElement array,
@@ -134,4 +136,32 @@ public sealed class SchemaValidator
     {
         return string.IsNullOrEmpty(path) ? "Input" : path;
     }
+
+
+    private string GetActualType(JsonElement value)
+    {
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => "String",
+            JsonValueKind.Number =>
+                value.TryGetInt64(out _) ? "Integer" : "Number",
+            JsonValueKind.True or JsonValueKind.False => "Boolean",
+            JsonValueKind.Object => "Object",
+            JsonValueKind.Array => "Array",
+            JsonValueKind.Null => "Null",
+            _ => value.ValueKind.ToString()
+        };
+    }
+
+    private void AddTypeError(
+        string path,
+        string expectedType,
+        JsonElement actualValue,
+        List<string> errors)
+    {
+        errors.Add(
+            $"'{path}': Expected {expectedType}, but received {GetActualType(actualValue)}."
+        );
+    }
+
 }

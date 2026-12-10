@@ -38,7 +38,15 @@
       headers: { "Content-Type": "application/json", ...(opts.headers || {}) },
     });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw Error(data.error || `HTTP ${response.status}`);
+    if (!response.ok) {
+      const error = new Error(data.error || `HTTP ${response.status}`);
+
+      error.details = data.details || [];
+      error.status = response.status;
+
+      throw error;
+    }
+
     return data;
   };
 

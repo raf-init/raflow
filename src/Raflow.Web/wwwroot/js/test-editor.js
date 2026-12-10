@@ -416,6 +416,62 @@
     }
   });
 
+  function formatEvaluationError(error) {
+    const details = error.details || [];
+
+    if (!details.length) {
+      return `We couldn't complete this test.\n\n${error.message}`;
+    }
+
+    const friendlyTypes = {
+      Boolean: "True or False value",
+      String: "text",
+      Number: "number",
+      Integer: "whole number",
+      Object: "structured object",
+      Array: "list of values",
+    };
+
+    const lines = [
+      "We couldn't complete this test.",
+      "",
+      "We found a problem with the data produced by your workflow.",
+      "",
+    ];
+
+    details.forEach((detail) => {
+      const match = detail.match(
+        /^'(.+)': Expected (.+), but received (.+)\.$/,
+      );
+
+      if (!match) {
+        lines.push(detail);
+        return;
+      }
+
+      const [, path, expected, actual] = match;
+
+      lines.push(
+        `Where: ${path}`,
+        `Expected: ${friendlyTypes[expected] || expected}`,
+        `Received: ${friendlyTypes[actual] || actual}`,
+        "",
+        "How to fix it:",
+        `Check the value produced for '${path}'. Make sure it matches the expected format.`,
+      );
+
+      if (path.includes("[")) {
+        lines.push(
+          "If this value belongs to a list, check that its items have the correct type.",
+        );
+      }
+
+      lines.push("", `Technical details: ${detail}`, "");
+    });
+
+    return lines.join("\n");
+  }
+
   // Run the workflow using the same API for both modes.
   $("#testForm").addEventListener("submit", async (event) => {
     event.preventDefault();
@@ -448,7 +504,7 @@
       $("#result").textContent =
         error instanceof SyntaxError
           ? `Invalid JSON: ${error.message}`
-          : error.message;
+          : formatEvaluationError(error);
     }
   });
 

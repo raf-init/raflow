@@ -1,23 +1,13 @@
 {
   "Fields": [
     {
-      "Id": "ca3d0559-e47e-4800-b524-631dbf6554cc",
-      "Name": "car",
-      "Type": "Object",
+      "Id": "bcb2c314-b1b5-455c-8f39-092ec962c485",
+      "Name": "results",
+      "Type": "Array",
       "Required": false,
       "Description": "",
-      "Properties": [
-        {
-          "Id": "909c9313-5945-4f0b-acd8-dfb6b3d2adb5",
-          "Name": "exists",
-          "Type": "Boolean",
-          "Required": false,
-          "Description": "",
-          "Properties": [],
-          "ItemType": "String"
-        }
-      ],
-      "ItemType": "String"
+      "Properties": [],
+      "ItemType": "Object"
     }
   ]
 }

@@ -292,12 +292,13 @@ public sealed class RuleStore
             BuildRuleOutput(table, selected.Rule));
     }
 
+
     private static bool RuleMatches(
         DecisionTable table,
         DecisionRule rule,
         JsonElement input)
     {
-        // Backward compatibility: existing rules use implicit AND.
+        // Backward compatibility: old rules use implicit AND.
         if (rule.ConditionGroups is not { Count: > 0 })
         {
             return table.Inputs.All(col =>
@@ -306,27 +307,104 @@ public sealed class RuleStore
                     rule.Inputs.GetValueOrDefault(col.Id, "*")));
         }
 
-        // Groups are combined using OR.
-        return rule.ConditionGroups.Any(group =>
+        var groupResults = new List<bool>();
+
+        foreach (var group in rule.ConditionGroups)
         {
-            var conditions = table.Inputs
-                .Where(col => group.Conditions.ContainsKey(col.Id))
-                .Select(col => Matches(
-                    GetPath(input, col.Source),
-                    group.Conditions[col.Id]))
-                .ToList();
-
-            if (conditions.Count == 0)
-                return false;
-
-            return group.Operator.ToUpperInvariant() switch
+            // Legacy group: use the old dictionary structure.
+            if (group.Items is not { Count: > 0 })
             {
-                "AND" => conditions.All(x => x),
-                "OR" => conditions.Any(x => x),
-                _ => throw new RuleEvaluationException(
-                    $"Unknown condition group operator '{group.Operator}'.")
-            };
-        });
+                var legacyConditions = table.Inputs
+                    .Where(col => group.Conditions.ContainsKey(col.Id))
+                    .Select(col => Matches(
+                        GetPath(input, col.Source),
+                        group.Conditions[col.Id]))
+                    .ToList();
+
+                groupResults.Add(
+                    legacyConditions.Count > 0 &&
+                    (group.Operator.Equals(
+                        "OR", StringComparison.OrdinalIgnoreCase)
+                        ? legacyConditions.Any(x => x)
+                        : legacyConditions.All(x => x)));
+
+                continue;
+            }
+
+            // New group: evaluate individual condition rows.
+            var conditionResults = group.Items.Select(item =>
+            {
+                var column = table.Inputs.FirstOrDefault(
+                    col => col.Id == item.ColumnId);
+
+                if (column is null)
+                {
+                    throw new RuleEvaluationException(
+                        $"Condition references unknown input column '{item.ColumnId}'.");
+                }
+
+                return Matches(
+                    GetPath(input, column.Source),
+                    item.Condition);
+            }).ToList();
+
+            // AND has higher precedence than OR.
+            var groupResult = false;
+            var andChain = conditionResults[0];
+
+            for (var i = 0; i < conditionResults.Count - 1; i++)
+            {
+                var connector = group.Items[i].NextOperator;
+
+                if (connector.Equals(
+                    "AND", StringComparison.OrdinalIgnoreCase))
+                {
+                    andChain = andChain && conditionResults[i + 1];
+                }
+                else if (connector.Equals(
+                    "OR", StringComparison.OrdinalIgnoreCase))
+                {
+                    groupResult = groupResult || andChain;
+                    andChain = conditionResults[i + 1];
+                }
+                else
+                {
+                    throw new RuleEvaluationException(
+                        $"Unknown condition operator '{connector}'.");
+                }
+            }
+
+            groupResults.Add(groupResult || andChain);
+        }
+
+        // Combine groups using each group's NextGroupOperator.
+        // AND has higher precedence than OR.
+        var result = false;
+        var currentChain = groupResults[0];
+
+        for (var i = 0; i < groupResults.Count - 1; i++)
+        {
+            var connector = rule.ConditionGroups[i].NextGroupOperator;
+
+            if (connector.Equals(
+                "AND", StringComparison.OrdinalIgnoreCase))
+            {
+                currentChain = currentChain && groupResults[i + 1];
+            }
+            else if (connector.Equals(
+                "OR", StringComparison.OrdinalIgnoreCase))
+            {
+                result = result || currentChain;
+                currentChain = groupResults[i + 1];
+            }
+            else
+            {
+                throw new RuleEvaluationException(
+                    $"Unknown group operator '{connector}'.");
+            }
+        }
+
+        return result || currentChain;
     }
 
     // Execute the decision nodes in the saved flow, following connections from Request.
@@ -373,6 +451,14 @@ public sealed class RuleStore
                 g => g.Select(c => c.To).ToList(),
                 StringComparer.Ordinal);
 
+
+        var incoming = flow.Connections
+            .GroupBy(c => c.To)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Select(c => c.From).ToList(),
+                StringComparer.Ordinal);
+
         var visited = new HashSet<string>(StringComparer.Ordinal);
         var steps = new List<object>();
         var allMatched = true;
@@ -395,11 +481,24 @@ public sealed class RuleStore
                 .ToList();
         }
 
+
         void Visit(string nodeId)
         {
-            if (!visited.Add(nodeId) ||
-                !nodes.TryGetValue(nodeId, out var node))
+            if (!nodes.TryGetValue(nodeId, out var node) ||
+                visited.Contains(nodeId))
                 return;
+
+            // A Merge node must wait until all its incoming nodes
+            // have completed execution.
+            if (node.Type == "merge" &&
+                incoming.TryGetValue(nodeId, out var previousNodes) &&
+                previousNodes.Any(previousId => !visited.Contains(previousId)))
+            {
+                return;
+            }
+
+            visited.Add(nodeId);
+
 
             Console.WriteLine($"Executing node: {node.Id} ({node.Type})");
 
@@ -421,13 +520,19 @@ public sealed class RuleStore
 
                 var result = EvaluateTable(table, inputDoc.RootElement);
 
+                Console.WriteLine($"Decision matched: {result.Matched}");
+                Console.WriteLine($"Decision table input columns: {JsonSerializer.Serialize(table.Inputs)}");
+
                 var matched = result.Matched;
 
                 var ruleNumber = result.RuleNumbers.Count == 1
                     ? result.RuleNumbers[0]
                     : (int?)null;
 
+
                 var outputNode = JsonSerializer.SerializeToNode(result.Output);
+                Console.WriteLine($"Decision output: {outputNode}");
+                Console.WriteLine($"Context before merge: {context}");
 
                 if (string.Equals(
                     table.HitPolicy,
@@ -439,9 +544,16 @@ public sealed class RuleStore
                 }
                 else
                 {
-                    // Normal policies merge their output into the shared context.
+                    // Keep an independent copy under this decision node's ID.
                     var outputObject = outputNode as JsonObject ?? new JsonObject();
+
+                    context[node.Id] = outputObject.DeepClone();
+
+                    // Preserve existing shared-context behavior.
                     MergeObject(context, outputObject);
+
+                    Console.WriteLine($"Decision output stored under '{node.Id}': {context[node.Id]}");
+                    Console.WriteLine($"Context after merge: {context}");
                 }
 
                 allMatched &= matched;
@@ -498,10 +610,36 @@ public sealed class RuleStore
                 });
             }
 
+
+            if (node.Type == "merge")
+            {
+                Console.WriteLine($"MERGE DEBUG - Context: {context.ToJsonString()}");
+
+                foreach (var mapping in node.MergeMappings ?? [])
+                {
+                    Console.WriteLine($"MERGE DEBUG - Source: {mapping.Source}");
+                    Console.WriteLine($"MERGE DEBUG - Source exists: {GetJsonNodePath(context, mapping.Source, out var found) != null}, Found: {found}");
+                }
+                var mergeOutput = ExecuteMerge(node, context);
+
+                // Make the Merge result available to downstream nodes.
+                MergeObject(context, mergeOutput);
+
+                steps.Add(new
+                {
+                    nodeId = node.Id,
+                    type = "merge",
+                    mode = node.MergeMode,
+                    output = mergeOutput.DeepClone()
+                });
+
+                Console.WriteLine($"Merge output: {mergeOutput}");
+                Console.WriteLine($"Context after Merge: {context}");
+            }
+
             if (node.Type == "response")
             {
-                finalResponse = BuildResponse(node, context);
-
+                finalResponse = BuildResponse(node, context, constantsContext);
                 steps.Add(new
                 {
                     nodeId = node.Id,
@@ -532,9 +670,11 @@ public sealed class RuleStore
         };
     }
 
+
     private static JsonObject BuildResponse(
         FlowNode node,
-        JsonObject context)
+        JsonObject context,
+        JsonObject constantsContext)
     {
         var response = new JsonObject();
 
@@ -559,7 +699,16 @@ public sealed class RuleStore
                     $"Duplicate response output: {output}");
             }
 
+            // Runtime context takes precedence over constants.
             var value = GetJsonNodePath(context, source, out var found);
+
+            if (!found)
+            {
+                value = GetJsonNodePath(
+                    constantsContext,
+                    source,
+                    out found);
+            }
 
             if (!found)
             {
@@ -624,6 +773,230 @@ public sealed class RuleStore
 
         current[parts[^1]] = value;
     }
+
+
+    private static JsonObject ExecuteMerge(
+        FlowNode node,
+        JsonObject context)
+    {
+        var mode = (node.MergeMode ?? "Combine")
+            .Trim()
+            .ToUpperInvariant();
+
+        var result = new JsonObject();
+
+        var destinations = new HashSet<string>(
+            StringComparer.OrdinalIgnoreCase);
+
+        foreach (var mapping in node.MergeMappings ?? [])
+        {
+            var source = mapping.Source?.Trim() ?? "";
+            var destination = mapping.Destination?.Trim() ?? "";
+
+            if (string.IsNullOrWhiteSpace(source) ||
+                string.IsNullOrWhiteSpace(destination))
+            {
+                throw new RuleEvaluationException(
+                    "Every Merge mapping needs a source and destination.");
+            }
+
+            if (!destinations.Add(destination))
+            {
+                if (mode != "APPEND")
+                {
+                    throw new RuleEvaluationException(
+                        $"Duplicate Merge destination '{destination}'.");
+                }
+            }
+
+            var value = GetJsonNodePath(
+                context,
+                source,
+                out var found);
+
+            if (!found)
+            {
+                throw new RuleEvaluationException(
+                    $"Merge source '{source}' was not found.");
+            }
+
+            switch (mode)
+            {
+                case "COMBINE":
+                case "GROUP":
+                    SetMergePath(
+                        result,
+                        destination,
+                        value?.DeepClone());
+                    break;
+
+                case "APPEND":
+                    AppendMergeValue(
+                        result,
+                        destination,
+                        value,
+                        mapping.ItemPath);
+                    break;
+
+                default:
+                    throw new RuleEvaluationException(
+                        $"Unknown Merge mode '{node.MergeMode}'.");
+            }
+        }
+
+        return result;
+    }
+
+
+    private static void AppendMergeValue(
+    JsonObject result,
+    string destination,
+    JsonNode? value,
+    string itemPath = "")
+    {
+        if (result[destination] is not JsonArray array)
+        {
+            array = new JsonArray();
+            result[destination] = array;
+        }
+
+        var items = value is JsonArray sourceArray
+            ? sourceArray.ToList()
+            : new List<JsonNode?> { value };
+
+        foreach (var item in items)
+        {
+            JsonNode? itemValue = item;
+
+            // Extract a nested value from each item when requested.
+            if (!string.IsNullOrWhiteSpace(itemPath))
+            {
+                if (item is not JsonObject itemObject)
+                {
+                    throw new InvalidOperationException(
+                        $"Cannot extract '{itemPath}' because a Merge item is not an object.");
+                }
+
+                itemValue = GetJsonNodePath(
+                    itemObject,
+                    itemPath,
+                    out var found);
+
+                if (!found)
+                {
+                    throw new InvalidOperationException(
+                        $"Merge extraction path '{itemPath}' was not found in an item.");
+                }
+            }
+
+            array.Add(itemValue?.DeepClone());
+        }
+    }
+
+    private static bool HaveCompatibleStructure(
+        JsonNode? first,
+        JsonNode? second)
+    {
+        if (first is JsonObject firstObject &&
+            second is JsonObject secondObject)
+        {
+            var firstKeys = firstObject.Select(p => p.Key)
+                .OrderBy(k => k, StringComparer.Ordinal)
+                .ToList();
+
+            var secondKeys = secondObject.Select(p => p.Key)
+                .OrderBy(k => k, StringComparer.Ordinal)
+                .ToList();
+
+            if (!firstKeys.SequenceEqual(
+                secondKeys,
+                StringComparer.Ordinal))
+                return false;
+
+            return firstKeys.All(key =>
+                HaveCompatibleStructure(
+                    firstObject[key],
+                    secondObject[key]));
+        }
+
+        if (first is JsonArray firstArray &&
+            second is JsonArray secondArray)
+        {
+            if (firstArray.Count == 0 || secondArray.Count == 0)
+                return true;
+
+            return HaveCompatibleStructure(
+                firstArray[0],
+                secondArray[0]);
+        }
+
+        if (first is JsonValue firstValue &&
+            second is JsonValue secondValue)
+        {
+            return GetJsonValueType(firstValue) ==
+                   GetJsonValueType(secondValue);
+        }
+
+        return first is null && second is null;
+    }
+
+    private static string GetJsonValueType(JsonValue value)
+    {
+        if (value.TryGetValue<string>(out _)) return "String";
+        if (value.TryGetValue<bool>(out _)) return "Boolean";
+        if (value.TryGetValue<int>(out _) ||
+            value.TryGetValue<long>(out _) ||
+            value.TryGetValue<decimal>(out _) ||
+            value.TryGetValue<double>(out _))
+            return "Number";
+
+        return "Unknown";
+    }
+
+
+    private static void SetMergePath(
+        JsonObject root,
+        string path,
+        JsonNode? value)
+    {
+        var parts = path.Split(
+            '.',
+            StringSplitOptions.RemoveEmptyEntries);
+
+        if (parts.Length == 0)
+        {
+            throw new RuleEvaluationException(
+                "Merge destination cannot be empty.");
+        }
+
+        var current = root;
+
+        for (var i = 0; i < parts.Length - 1; i++)
+        {
+            if (current[parts[i]] is not JsonObject child)
+            {
+                if (current.ContainsKey(parts[i]))
+                {
+                    throw new RuleEvaluationException(
+                        $"Merge destination '{path}' conflicts with an existing value.");
+                }
+
+                child = new JsonObject();
+                current[parts[i]] = child;
+            }
+
+            current = child;
+        }
+
+        if (current.ContainsKey(parts[^1]))
+        {
+            throw new RuleEvaluationException(
+                $"Merge destination '{path}' already exists.");
+        }
+
+        current[parts[^1]] = value?.DeepClone();
+    }
+
 
     private static void MergeObject(JsonObject target, JsonObject source)
     {
