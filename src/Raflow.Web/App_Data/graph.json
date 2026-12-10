@@ -8,70 +8,102 @@
       "Y": 87,
       "TableId": null,
       "Expressions": [],
-      "ResponseMappings": []
+      "ResponseMappings": [],
+      "MergeMode": "Combine",
+      "MergeMappings": []
     },
     {
       "Id": "response-1796811337270-vhuilc",
       "Type": "response",
       "Title": "Response",
-      "X": 952,
-      "Y": 171,
+      "X": 1011,
+      "Y": 102,
       "TableId": null,
       "Expressions": [],
       "ResponseMappings": [
         {
-          "Id": "response-1796819881866-yg2t7h",
-          "Output": "out1",
-          "Source": "result"
-        },
-        {
-          "Id": "response-1796819881866-sl2oik",
-          "Output": "out2",
-          "Source": "num1"
+          "Id": "response-1796926547647-z3cb8j",
+          "Output": "results",
+          "Source": "resultsa"
         }
-      ]
+      ],
+      "MergeMode": "Combine",
+      "MergeMappings": []
     },
     {
       "Id": "decision-1796811761475-j4vl1j",
       "Type": "decision",
       "Title": "Decision Table",
-      "X": 629,
-      "Y": 172,
+      "X": 463,
+      "Y": 61,
       "TableId": "decision-1796811761475-j4vl1j",
       "Expressions": [],
-      "ResponseMappings": []
+      "ResponseMappings": [],
+      "MergeMode": "Combine",
+      "MergeMappings": []
     },
     {
-      "Id": "expression-1796812434891-jodggm",
-      "Type": "expression",
-      "Title": "Expression",
-      "X": 370,
-      "Y": 130,
+      "Id": "decision-1796821645776-2y905e",
+      "Type": "decision",
+      "Title": "Decision Table 2",
+      "X": 462,
+      "Y": 182,
+      "TableId": "decision-1796821645776-2y905e",
+      "Expressions": [],
+      "ResponseMappings": [],
+      "MergeMode": "Combine",
+      "MergeMappings": []
+    },
+    {
+      "Id": "merge-1796821647150-yakxdb",
+      "Type": "merge",
+      "Title": "Merge",
+      "X": 763,
+      "Y": 100,
       "TableId": null,
-      "Expressions": [
+      "Expressions": [],
+      "ResponseMappings": [],
+      "MergeMode": "Append",
+      "MergeMappings": [
         {
-          "Id": "expression-1796813026207-qmb65j",
-          "Output": "expResult",
-          "Formula": "num1\u002B1"
+          "Id": "merge-1796926903734-azy8qk",
+          "Source": "decision-1796811761475-j4vl1j",
+          "Destination": "resultsa",
+          "ItemPath": ""
+        },
+        {
+          "Id": "merge-1796926903734-srdduv",
+          "Source": "decision-1796821645776-2y905e",
+          "Destination": "resultsa",
+          "ItemPath": ""
         }
-      ],
-      "ResponseMappings": []
+      ]
     }
   ],
   "Connections": [
     {
-      "Id": "connection-1796812439074-c0kier",
+      "Id": "connection-1796821652081-r2du6h",
       "From": "request-1796811334766-95qhyj",
-      "To": "expression-1796812434891-jodggm"
-    },
-    {
-      "Id": "connection-1796812440640-b9q0gj",
-      "From": "expression-1796812434891-jodggm",
       "To": "decision-1796811761475-j4vl1j"
     },
     {
-      "Id": "connection-1796812442413-1sohtb",
+      "Id": "connection-1796821653753-k73dhh",
+      "From": "request-1796811334766-95qhyj",
+      "To": "decision-1796821645776-2y905e"
+    },
+    {
+      "Id": "connection-1796821655698-c8hpt7",
       "From": "decision-1796811761475-j4vl1j",
+      "To": "merge-1796821647150-yakxdb"
+    },
+    {
+      "Id": "connection-1796821657641-xa7bzq",
+      "From": "decision-1796821645776-2y905e",
+      "To": "merge-1796821647150-yakxdb"
+    },
+    {
+      "Id": "connection-1796821659706-8g4ar0",
+      "From": "merge-1796821647150-yakxdb",
       "To": "response-1796811337270-vhuilc"
     }
   ]

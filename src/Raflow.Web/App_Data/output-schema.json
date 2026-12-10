@@ -1,22 +1,13 @@
 {
   "Fields": [
     {
-      "Id": "8175fd72-e323-4c20-b72d-70ea5fc18585",
-      "Name": "out1",
-      "Type": "String",
+      "Id": "bcb2c314-b1b5-455c-8f39-092ec962c485",
+      "Name": "results",
+      "Type": "Array",
       "Required": false,
       "Description": "",
       "Properties": [],
-      "ItemType": "String"
-    },
-    {
-      "Id": "56d8cf84-1aa5-46fe-b144-1f154f98f08f",
-      "Name": "out2",
-      "Type": "Number",
-      "Required": false,
-      "Description": "",
-      "Properties": [],
-      "ItemType": "String"
+      "ItemType": "Object"
     }
   ]
 }

@@ -3140,3 +3140,171 @@ dialog.workspace-input-dialog .workspace-input-form {
   background: #252525;
   color: var(--text-bright);
 }
+
+/* =========================================
+   RAFLOW — Merge Editor Dropdowns
+   Midnight Monochrome · Frosted Glass
+========================================= */
+
+#mergePanel select {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 39px;
+  padding: 0 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 9px;
+  background-color: var(--glass-field);
+  color: var(--text-bright);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+  box-shadow: var(--glass-highlight);
+  color-scheme: dark;
+  cursor: pointer;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+
+#mergePanel select:hover {
+  border-color: var(--glass-border-strong);
+}
+
+#mergePanel select:focus {
+  background-color: rgba(255, 255, 255, 0.07);
+  border-color: var(--glass-border-strong);
+  box-shadow: 0 0 0 3px rgba(230, 225, 215, 0.1);
+}
+
+#mergePanel select option,
+#mergePanel select optgroup {
+  background: #252525;
+  color: var(--text-bright);
+}
+/* Merge destination input — Frosted Glass */
+
+#mergePanel .merge-destination {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 39px;
+  margin: 0;
+  padding: 0 11px;
+  border: 1px solid var(--glass-border);
+  border-radius: 9px;
+  background: var(--glass-field);
+  color: var(--text-bright);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+  box-shadow: var(--glass-highlight);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+
+#mergePanel .merge-destination::placeholder {
+  color: var(--text-muted);
+  opacity: 0.65;
+}
+
+#mergePanel .merge-destination:hover {
+  border-color: var(--glass-border-strong);
+}
+
+#mergePanel .merge-destination:focus {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--glass-border-strong);
+  box-shadow: 0 0 0 3px rgba(230, 225, 215, 0.1);
+}
+
+/* Merge mapping row layout */
+
+#mergePanel .merge-mapping-row {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1fr)
+    minmax(0, 1fr)
+    minmax(0, 1fr)
+    32px;
+  align-items: end;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+#mergePanel .merge-mapping-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+  margin: 0;
+}
+
+#mergePanel .merge-mapping-row select,
+#mergePanel .merge-mapping-row input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 39px;
+  margin: 0;
+}
+
+#mergePanel .remove-merge-mapping {
+  width: 32px;
+  height: 39px;
+  align-self: end;
+  margin: 0;
+}
+
+@media (max-width: 700px) {
+  #mergePanel .merge-mapping-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #mergePanel .remove-merge-mapping {
+    justify-self: end;
+  }
+}
+/* Merge Item Path — match Destination styling */
+
+#mergePanel .merge-item-path {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 39px;
+  margin: 0;
+  padding: 0 11px;
+  border: 1px solid var(--glass-border);
+  border-radius: 9px;
+  background: var(--glass-field);
+  color: var(--text-bright);
+  font: inherit;
+  font-size: 12px;
+  outline: none;
+  box-shadow: var(--glass-highlight);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
+}
+
+#mergePanel .merge-item-path::placeholder {
+  color: var(--text-muted);
+  opacity: 0.65;
+}
+
+#mergePanel .merge-item-path:hover {
+  border-color: var(--glass-border-strong);
+}
+
+#mergePanel .merge-item-path:focus {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--glass-border-strong);
+  box-shadow: 0 0 0 3px rgba(230, 225, 215, 0.1);
+}

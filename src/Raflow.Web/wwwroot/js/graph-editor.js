@@ -25,6 +25,7 @@
       { label: "Workflow Constants", items: [] },
       { label: "Upstream Decision Outputs", items: [] },
       { label: "Upstream Expression Outputs", items: [] },
+      { label: "Upstream Merge Outputs", items: [] },
     ];
 
     const usedPaths = new Set();
@@ -109,6 +110,18 @@
       if (previousNode.type === "expression") {
         (previousNode.expressions || []).forEach((expression) => {
           addSource(4, expression.output, expression.output, "Number");
+        });
+      }
+
+      if (previousNode.type === "merge") {
+        (previousNode.mergeMappings || []).forEach((mapping) => {
+          if (mapping.destination) {
+            addSource(
+              5,
+              mapping.destination,
+              `${mapping.destination} — Merge output`,
+            );
+          }
         });
       }
     }
@@ -413,7 +426,9 @@
             ? "↳"
             : n.type === "expression"
               ? "ƒx"
-              : "◉"
+              : n.type === "merge"
+                ? "⇉"
+                : "◉"
       }</span><span><div class="nodetitle">${esc(n.title)}</div><div class="nodesub">${
         n.type === "decision"
           ? "Decision table"
@@ -421,16 +436,20 @@
             ? "Input context"
             : n.type === "expression"
               ? `${(n.expressions || []).length} assignments`
-              : "Output context"
+              : n.type === "merge"
+                ? `${(n.mergeMappings || []).length} mappings · ${n.mergeMode || "Combine"}`
+                : "Output context"
       }</div></span></div>
       ${
         n.type === "decision"
           ? `<button type="button" class="nodefoot" data-edit="${esc(n.id)}">Edit table →</button>`
           : n.type === "expression"
             ? `<button type="button" class="nodefoot" data-expression-edit="${esc(n.id)}">Edit expressions →</button>`
-            : n.type === "response"
-              ? `<button type="button" class="nodefoot" data-response-edit="${esc(n.id)}">Edit response →</button>`
-              : ""
+            : n.type === "merge"
+              ? `<button type="button" class="nodefoot" data-merge-edit="${esc(n.id)}">Edit Merge →</button>`
+              : n.type === "response"
+                ? `<button type="button" class="nodefoot" data-response-edit="${esc(n.id)}">Edit response →</button>`
+                : ""
       }<span class="port out"></span></div>`,
       )
       .join("");
@@ -520,6 +539,21 @@
         if (!node) return;
 
         R.openResponseEditor(node);
+      }),
+    );
+
+    host.querySelectorAll("[data-merge-edit]").forEach((button) =>
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        const node = R.graph.nodes.find(
+          (n) => n.id === button.dataset.mergeEdit,
+        );
+
+        if (!node) return;
+
+        R.openMergeEditor(node);
       }),
     );
 
@@ -620,6 +654,7 @@
       request: "Request",
       decision: "Decision Table",
       expression: "Expression",
+      merge: "Merge",
       response: "Response",
     };
     const count = R.graph.nodes.filter((n) => n.type === type).length + 1;
@@ -638,6 +673,10 @@
     }
     if (type === "expression") {
       node.expressions = [];
+    }
+    if (type === "merge") {
+      node.mergeMode = "Combine";
+      node.mergeMappings = [];
     }
     R.graph.nodes.push(node);
     R.dirtyG = true;
@@ -666,7 +705,9 @@
     event.stopPropagation();
     canvas.classList.remove("drop-target");
     const type = event.dataTransfer.getData("text/plain");
-    if (!["request", "decision", "expression", "response"].includes(type))
+    if (
+      !["request", "decision", "expression", "merge", "response"].includes(type)
+    )
       return;
     const rect = canvas.getBoundingClientRect();
     R.addComponent(

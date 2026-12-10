@@ -137,7 +137,20 @@ public sealed class ApiController(
         }
 
         var snapshot = workflows.LoadActive(id);
+        if (snapshot is not null)
+        {
+            foreach (var table in snapshot.Tables)
+            {
+                Console.WriteLine(
+                    $"ACTIVE SNAPSHOT TABLE: {table.Key}");
 
+                foreach (var input in table.Value.Inputs)
+                {
+                    Console.WriteLine(
+                        $"ACTIVE SNAPSHOT INPUT: {input.Label} = {input.Source}");
+                }
+            }
+        }
         if (snapshot is null)
         {
             return NotFound(new

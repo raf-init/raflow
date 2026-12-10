@@ -941,6 +941,8 @@
       table.name = name;
       R.syncTableName(id, name);
     } else if (field.dataset.edit === "column-binding") {
+      console.log("BINDING CHANGE:", field.value);
+      console.log("TABLE BEFORE:", JSON.stringify(table.inputs));
       const col = table[field.dataset.kind].find(
         (c) => c.id === field.dataset.col,
       );
@@ -991,12 +993,13 @@
         col.bindingSource = "WorkflowContext";
         col.schemaFieldId = null;
         col.source = sourceId;
+        col.label = sourceId;
         col.itemType = null;
       } else {
         col.bindingSource = "Custom";
         col.schemaFieldId = null;
       }
-
+      console.log("TABLE AFTER:", JSON.stringify(table.inputs));
       R.renderTableEditor(id);
     } else if (field.dataset.edit === "column") {
       const col = table[field.dataset.kind].find(

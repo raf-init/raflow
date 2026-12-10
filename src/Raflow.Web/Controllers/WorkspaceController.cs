@@ -93,6 +93,7 @@ public sealed class WorkspaceController(
         }
     }
 
+
     [HttpPost("workflows/{id}/save")]
     public IActionResult Save(
         string id,
@@ -100,9 +101,23 @@ public sealed class WorkspaceController(
     {
         try
         {
+            var snapshot = rules.ExportWorkspace();
+
+            foreach (var table in snapshot.Tables)
+            {
+                Console.WriteLine(
+                    $"SAVING SNAPSHOT TABLE: {table.Key}");
+
+                foreach (var input in table.Value.Inputs)
+                {
+                    Console.WriteLine(
+                        $"SAVING SNAPSHOT INPUT: {input.Label} = {input.Source}");
+                }
+            }
+
             workflows.SaveVersion(
                 id,
-                rules.ExportWorkspace(),
+                snapshot,
                 request.Title,
                 request.ChangeDescription);
 

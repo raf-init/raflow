@@ -127,6 +127,7 @@ public sealed class FlowGraph
     public List<FlowConnection> Connections { get; set; } = [];
 }
 
+
 public sealed class FlowNode
 {
     public string Id { get; set; } = "";
@@ -135,10 +136,17 @@ public sealed class FlowNode
     public double X { get; set; }
     public double Y { get; set; }
     public string? TableId { get; set; }
+
     public List<ExpressionAssignment> Expressions { get; set; } = [];
 
     public List<ResponseMapping> ResponseMappings { get; set; } = [];
+
+    // Combine, Append or Group
+    public string MergeMode { get; set; } = "Combine";
+
+    public List<MergeMapping> MergeMappings { get; set; } = [];
 }
+
 
 public sealed class ResponseMapping
 {
@@ -235,6 +243,19 @@ public sealed class SaveWorkflowRequest
 public sealed class ActivateVersionRequest
 {
     public int VersionId { get; set; }
+}
+
+
+public sealed class MergeMapping
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+
+    public string Source { get; set; } = "";
+
+    public string Destination { get; set; } = "";
+
+    // Optional nested path to extract from each item when appending an array.
+    public string ItemPath { get; set; } = "";
 }
 
 
